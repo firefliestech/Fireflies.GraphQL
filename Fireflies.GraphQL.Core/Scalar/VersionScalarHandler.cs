@@ -3,6 +3,8 @@
 namespace Fireflies.GraphQL.Core.Scalar;
 
 public class VersionScalarHandler : IScalarHandler {
+    public Type BaseType => typeof(Version);
+
     public void Serialize(Utf8JsonWriter writer, object value) {
         writer.WriteStringValue(((Version)value).ToString());
     }
