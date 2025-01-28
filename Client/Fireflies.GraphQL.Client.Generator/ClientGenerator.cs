@@ -102,8 +102,8 @@ public class ClientGenerator : ASTVisitor<GraphQLGeneratorContext> {
             if(fieldType.Kind is SchemaTypeKind.SCALAR or SchemaTypeKind.ENUM) {
                 typeBuilder.AppendLine($"\tpublic {field.Type.GetNetType()} {field.Name.Capitalize()} {{ get; set; }}");
             } else {
-                var subType = GenerateInputObject(field.Type.GetOfType(_rootContext));
-                typeBuilder.AppendLine($"\tpublic {subType} {field.Name.Capitalize()} {{ get; set; }}");
+                GenerateInputObject(field.Type.GetOfType(_rootContext));
+                typeBuilder.AppendLine($"\tpublic {field.Type.GetNetType()} {field.Name.Capitalize()} {{ get; set; }}");
             }
         }
 
