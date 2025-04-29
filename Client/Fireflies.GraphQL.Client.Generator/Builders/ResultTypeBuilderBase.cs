@@ -31,12 +31,32 @@ public abstract class ResultTypeBuilderBase {
 
             var propertyName = field.Name.Capitalize();
 
-            if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
-                if(match.DefinedByFragment != null && match.DefinedByFragment != _astNode) {
-                    var fragmentBuilder = new FragmentTypeBuilder(match.DefinedByFragment, Context);
-                    await fragmentBuilder.Build();
-                }
+            if(match.DefinedByFragment != null && match.DefinedByFragment != _astNode) {
+                var fragmentBuilder = new FragmentTypeBuilder(match.DefinedByFragment, Context);
+                var fragmentClassName = await fragmentBuilder.Build();
 
+                if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
+                    TypeBuilder.AddProperty($"{field.GetNetType(skipList: true, skipNullable: true)}", propertyName, field, match);
+                } else {
+                    if(match.ConditionType != null)
+                        fragmentClassName = $"{fragmentClassName}_{match.ConditionType!.Name!.Capitalize()}";
+                    fragmentClassName = $"{fragmentClassName}_{propertyName}";
+
+                    if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
+                        foreach(var possibleType in field.Type.GetOfType(Context).PossibleTypes.Select(x => x.GetOfType(Context))) {
+                            TypeBuilder.AddPolymorphicProperty(typeName: $"I{fragmentClassName}",
+                                propertyName: propertyName,
+                                className: $"{fragmentClassName}_{possibleType.Name.Capitalize()}",
+                                interfaceName: $"I{fragmentClassName}",
+                                schemaField: field,
+                                schemaType: possibleType,
+                                match);
+                        }
+                    } else {
+                        TypeBuilder.AddProperty(fragmentClassName, propertyName, field, match);
+                    }
+                }
+            } else if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
                 TypeBuilder.AddProperty($"{field.GetNetType(skipList: true, skipNullable: true)}", propertyName, field, match);
             } else {
                 await AddObjectProperty(propertyName, fieldType, match, field);
@@ -52,28 +72,7 @@ public abstract class ResultTypeBuilderBase {
         var subClassName = $"{_typeName}_{propertyName}";
         var subInterfaceName = $"I{subClassName}";
 
-        if(fieldMatch.DefinedByFragment != null && fieldMatch.DefinedByFragment != _astNode) {
-            var fragmentBuilder = new FragmentTypeBuilder(fieldMatch.DefinedByFragment, Context);
-            var fragmentClassName = await fragmentBuilder.Build();
-
-            if(fieldMatch.ConditionType != null)
-                fragmentClassName = $"{fragmentClassName}_{fieldMatch.ConditionType!.Name!.Capitalize()}";
-            fragmentClassName = $"{fragmentClassName}_{propertyName}";
-
-            if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
-                foreach(var possibleType in field.Type.GetOfType(Context).PossibleTypes.Select(x => x.GetOfType(Context))) {
-                    TypeBuilder.AddPolymorphicProperty(typeName: $"I{fragmentClassName}",
-                        propertyName: propertyName,
-                        className: $"{fragmentClassName}_{possibleType.Name.Capitalize()}",
-                        interfaceName: $"I{fragmentClassName}",
-                        schemaField: field,
-                        schemaType: possibleType,
-                        fieldMatch);
-                }
-            } else {
-                TypeBuilder.AddProperty(fragmentClassName, propertyName, field, fieldMatch);
-            }
-        } else if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
+        if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
             var subInterfaceBuilder = new SubResultTypeBuilder(subClassName, fieldMatch.SelectedByNode, null, fieldType, Context);
             subInterfaceBuilder.OnlyInterface();
             await subInterfaceBuilder.Build();
