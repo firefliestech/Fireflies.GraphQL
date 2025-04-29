@@ -32,34 +32,38 @@ public abstract class ResultTypeBuilderBase {
             var propertyName = field.Name.Capitalize();
 
             if(match.DefinedByFragment != null && match.DefinedByFragment != _astNode) {
-                var fragmentBuilder = new FragmentTypeBuilder(match.DefinedByFragment, Context);
-                var fragmentClassName = await fragmentBuilder.Build();
-
-                if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
-                    TypeBuilder.AddProperty($"{field.GetNetType(skipList: true, skipNullable: true)}", propertyName, field, match);
-                } else {
-                    if(match.ConditionType != null)
-                        fragmentClassName = $"{fragmentClassName}_{match.ConditionType!.Name!.Capitalize()}";
-                    fragmentClassName = $"{fragmentClassName}_{propertyName}";
-
-                    if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
-                        foreach(var possibleType in field.Type.GetOfType(Context).PossibleTypes.Select(x => x.GetOfType(Context))) {
-                            TypeBuilder.AddPolymorphicProperty(typeName: $"I{fragmentClassName}",
-                                propertyName: propertyName,
-                                className: $"{fragmentClassName}_{possibleType.Name.Capitalize()}",
-                                interfaceName: $"I{fragmentClassName}",
-                                schemaField: field,
-                                schemaType: possibleType,
-                                match);
-                        }
-                    } else {
-                        TypeBuilder.AddProperty(fragmentClassName, propertyName, field, match);
-                    }
-                }
+                await AddFragment(match, fieldType, field, propertyName);
             } else if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
                 TypeBuilder.AddProperty($"{field.GetNetType(skipList: true, skipNullable: true)}", propertyName, field, match);
             } else {
                 await AddObjectProperty(propertyName, fieldType, match, field);
+            }
+        }
+    }
+
+    private async Task AddFragment(FieldMatch match, SchemaType fieldType, SchemaField field, string propertyName) {
+        var fragmentBuilder = new FragmentTypeBuilder(match.DefinedByFragment, Context);
+        var fragmentClassName = await fragmentBuilder.Build();
+
+        if(fieldType.Kind is SchemaTypeKind.ENUM or SchemaTypeKind.SCALAR) {
+            TypeBuilder.AddProperty($"{field.GetNetType(skipList: true, skipNullable: true)}", propertyName, field, match);
+        } else {
+            if(match.ConditionType != null)
+                fragmentClassName = $"{fragmentClassName}_{match.ConditionType!.Name!.Capitalize()}";
+            fragmentClassName = $"{fragmentClassName}_{propertyName}";
+
+            if(fieldType.Kind is SchemaTypeKind.INTERFACE or SchemaTypeKind.UNION) {
+                foreach(var possibleType in field.Type.GetOfType(Context).PossibleTypes.Select(x => x.GetOfType(Context))) {
+                    TypeBuilder.AddPolymorphicProperty(typeName: $"I{fragmentClassName}",
+                        propertyName: propertyName,
+                        className: $"{fragmentClassName}_{possibleType.Name.Capitalize()}",
+                        interfaceName: $"I{fragmentClassName}",
+                        schemaField: field,
+                        schemaType: possibleType,
+                        match);
+                }
+            } else {
+                TypeBuilder.AddProperty(fragmentClassName, propertyName, field, match);
             }
         }
     }
