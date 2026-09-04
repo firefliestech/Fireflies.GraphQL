@@ -23,7 +23,10 @@ internal class AspNetConnectionContext : IConnectionContext<HttpContext> {
 
     public AspNetConnectionContext(HttpContext httpContext, GraphQLOptions options) {
         _options = options;
-        _cancellationTokenSource = new();
+        // Tie the connection to the underlying HTTP request so a client that
+        // disconnects (timeout, closed tab, aborted fetch) cancels the work
+        // still running for it instead of leaving it to complete unobserved.
+        _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted);
 
         HttpContext = httpContext;
         Results = new ResultBuilder(HttpContext.WebSockets.IsWebSocketRequest, _cancellationTokenSource);

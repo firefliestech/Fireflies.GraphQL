@@ -31,6 +31,8 @@ public class ResultVisitor : ASTVisitor<ResultContext> {
     }
 
     protected override async ValueTask VisitFieldAsync(GraphQLField field, ResultContext context) {
+        context.CancellationToken.ThrowIfCancellationRequested();
+
         if(context.Data == null)
             return;
 
