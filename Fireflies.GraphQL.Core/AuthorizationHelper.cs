@@ -22,7 +22,7 @@ internal static class AuthorizationHelper {
             var handler = requestContext.DependencyResolver.Resolve(authorizationAttribute);
 
             var actualAuthorizeMethod = MethodCache.GetOrAdd(authorizationAttribute, _ => authorizationAttribute.GetMethod(nameof(GraphQLAuthorizationAttribute.Authorize), BindingFlags.Instance | BindingFlags.Public)!);
-            var argumentBuilder = new ArgumentBuilder(field.Arguments, actualAuthorizeMethod, requestContext, null);
+            var argumentBuilder = new ArgumentBuilder(field.Arguments, actualAuthorizeMethod, requestContext, null, requestContext.CancellationToken);
             var arguments = await argumentBuilder.Build(field);
             var authorized = await ((Task<bool>)actualAuthorizeMethod.Invoke(handler, arguments)!).ConfigureAwait(false);
             if(authorized)

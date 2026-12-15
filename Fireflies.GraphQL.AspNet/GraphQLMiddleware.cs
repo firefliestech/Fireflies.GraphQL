@@ -69,6 +69,9 @@ public class GraphQLMiddleware {
             var logger = loggerFactory.GetLogger<GraphQLMiddleware>();
             logger.Error(ex, "Exception occured while processing request");
         } finally {
+            if(httpContext.RequestAborted.IsCancellationRequested)
+                loggerFactory.GetLogger<GraphQLMiddleware>().Debug($"Client disconnected, request cancelled. Path='{httpContext.Request.Path}'");
+
             if(connectionContext.IsWebSocket) {
                 try {
                     await connectionContext.WebSocket!.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None).ConfigureAwait(false);
@@ -78,6 +81,7 @@ public class GraphQLMiddleware {
             }
 
             requestLifetimeScope.Dispose();
+            connectionContext.Dispose();
         }
     }
 

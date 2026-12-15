@@ -4,7 +4,7 @@ using GraphQLParser.AST;
 
 namespace Fireflies.GraphQL.Core;
 
-public class RequestContext : IRequestContext {
+public class RequestContext : IRequestContext, IDisposable {
     private readonly CancellationTokenSource _cancellationTokenSource;
 
     public IConnectionContext ConnectionContext { get; internal set; }
@@ -12,7 +12,8 @@ public class RequestContext : IRequestContext {
     public string? Id { get; }
     public byte[]? RawRequest { get; }
 
-    public CancellationToken CancellationToken => _cancellationTokenSource.Token;
+    // Read once so work still winding down can use it after the source is disposed
+    public CancellationToken CancellationToken { get; }
 
     public FragmentAccessor? FragmentAccessor { get; set; } = null!;
     public ValueAccessor? ValueAccessor { get; set; } = null!;
@@ -23,6 +24,7 @@ public class RequestContext : IRequestContext {
         ConnectionContext = connectionContext;
         DependencyResolver = requestLifetimeScope;
         _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(connectionContext.CancellationToken);
+        CancellationToken = _cancellationTokenSource.Token;
     }
 
     public RequestContext(IConnectionContext connectionContext, IDependencyResolver requestLifetimeScope, string? id, byte[]? rawRequest) : this(connectionContext, requestLifetimeScope){
@@ -39,6 +41,15 @@ public class RequestContext : IRequestContext {
     }
 
     public void Cancel() {
-        _cancellationTokenSource.Cancel();
+        try {
+            _cancellationTokenSource.Cancel();
+        } catch(ObjectDisposedException) {
+            // The request already finished
+        }
+    }
+
+    // Removes the registration on the connection token, which otherwise lives as long as the connection
+    public void Dispose() {
+        _cancellationTokenSource.Dispose();
     }
 }
