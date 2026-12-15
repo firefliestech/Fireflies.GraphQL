@@ -33,7 +33,13 @@ public class OperationVisitor : ASTVisitor<OperationContext> {
     }
 
     protected override async ValueTask VisitSelectionSetAsync(GraphQLSelectionSet selectionSet, OperationContext context) {
+        // Mutations run to completion even if the client is gone, so their side effects are never left half done
+        var isMutation = context.OperationType == OperationType.Mutation;
+
         foreach(var graphQLField in selectionSet.Selections.OfType<GraphQLField>()) {
+            if(!isMutation && context.CancellationToken.IsCancellationRequested)
+                break;
+
             var operationDescriptor = GetHandler(graphQLField, context);
             var operations = context.DependencyResolver.Resolve(operationDescriptor.Type);
 
@@ -43,7 +49,7 @@ public class OperationVisitor : ASTVisitor<OperationContext> {
             var resultContext = new ResultContext(returnType, context);
             resultContext.Path.Push(graphQLField.Name.StringValue);
             
-            var argumentBuilder = new ArgumentBuilder(graphQLField.Arguments, operationDescriptor.Method, context, resultContext);
+            var argumentBuilder = new ArgumentBuilder(graphQLField.Arguments, operationDescriptor.Method, context, resultContext, isMutation ? CancellationToken.None : context.CancellationToken);
             var methodInvoker = ReflectionCache.GetGenericMethodInvoker(GetResultMethod, new[] { returnType }, typeof(OperationDescriptor), typeof(object), typeof(ArgumentBuilder), typeof(GraphQLField), typeof(OperationContext));
             try {
                 var asyncEnumerable = (IAsyncEnumerable<object?>)methodInvoker(this, operationDescriptor, operations, argumentBuilder, graphQLField, context);
@@ -127,7 +133,7 @@ public class OperationVisitor : ASTVisitor<OperationContext> {
     }
 
     private async Task ExecuteSynchronously(OperationContext context, IEnumerable enumerable, ResultJsonWriter writer, GraphQLField graphQLField) {
-        foreach(var obj in enumerable) {
+        await foreach(var obj in enumerable.EnumerateAsync(context.CancellationToken).ConfigureAwait(false)) {
             writer.WriteStartObject();
             await WriteObject(graphQLField, obj, writer, context).ConfigureAwait(false);
             writer.WriteEndObject();
@@ -137,7 +143,7 @@ public class OperationVisitor : ASTVisitor<OperationContext> {
     private async Task ExecuteParallel(OperationContext context, object fieldValue, JsonWriter writer, GraphQLField graphQLField, GraphQLParallel parallelOptions) {
         var results = new ConcurrentDictionary<int, JsonWriter>();
 
-        var values = ((IEnumerable)fieldValue).OfType<object>();
+        var values = ((IEnumerable)fieldValue).EnumerateAsync(context.CancellationToken).OfType<object>();
         await values.AsyncParallelForEach(async data => {
             var subWriter = writer.CreateSubWriter();
             results.TryAdd(data.Index, subWriter);
@@ -145,7 +151,7 @@ public class OperationVisitor : ASTVisitor<OperationContext> {
             subWriter.WriteStartObject();
             await WriteObject(graphQLField, data.Value, subWriter, context).ConfigureAwait(false);
             subWriter.WriteEndObject();
-        }, parallelOptions.MaxDegreeOfParallelism).ConfigureAwait(false);
+        }, parallelOptions.MaxDegreeOfParallelism, cancellationToken: context.CancellationToken).ConfigureAwait(false);
 
         if(parallelOptions.SortResults) {
             foreach(var result in results.OrderBy(x => x.Key))

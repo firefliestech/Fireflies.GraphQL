@@ -83,7 +83,7 @@ public static class FederationHelper {
 
         var lifetime = connectionContext.CreateRequestContainer();
         var subEngine = lifetime.Resolve<GraphQLEngine>();
-        var subContext = new RequestContext(connectionContext, lifetime);
+        using var subContext = new RequestContext(connectionContext, lifetime);
         await subEngine.Execute(new GraphQLRequest { Query = query }, subContext).ConfigureAwait(false);
 
         await foreach(var x in subEngine.Results().ConfigureAwait(false)) {

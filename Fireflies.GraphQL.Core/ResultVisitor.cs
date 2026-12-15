@@ -127,7 +127,7 @@ public class ResultVisitor : ASTVisitor<ResultContext> {
 
     private async Task ExecuteSynchronously(GraphQLField field, ResultContext context, object fieldValue) {
         var i = 0;
-        foreach(var data in (IEnumerable)fieldValue) {
+        await foreach(var data in ((IEnumerable)fieldValue).EnumerateAsync(context.CancellationToken).ConfigureAwait(false)) {
             var subContext = context.CreateChildContext(data);
             subContext.Path.Push(i);
             await ExecuteSelection(field, context.Writer, subContext);
@@ -139,7 +139,7 @@ public class ResultVisitor : ASTVisitor<ResultContext> {
     private async Task ExecuteParallel(GraphQLField field, ResultContext context, object fieldValue, GraphQLParallel parallelOptions) {
         var results = new ConcurrentDictionary<int, JsonWriter>();
 
-        var values = ((IEnumerable)fieldValue).OfType<object>();
+        var values = ((IEnumerable)fieldValue).EnumerateAsync(context.CancellationToken).OfType<object>();
         await values.AsyncParallelForEach(async data => {
             var jsonWriter = context.Writer.CreateSubWriter();
             results.TryAdd(data.Index, jsonWriter);
@@ -148,7 +148,7 @@ public class ResultVisitor : ASTVisitor<ResultContext> {
             subContext.Path.Push(data.Index);
             await ExecuteSelection(field, jsonWriter, subContext);
             subContext.Path.Pop();
-        }, parallelOptions.MaxDegreeOfParallelism).ConfigureAwait(false);
+        }, parallelOptions.MaxDegreeOfParallelism, cancellationToken: context.CancellationToken).ConfigureAwait(false);
 
         if(parallelOptions.SortResults) {
             foreach(var result in results.OrderBy(x => x.Key))
@@ -193,7 +193,7 @@ public class ResultVisitor : ASTVisitor<ResultContext> {
     }
 
     private async Task<object?> InvokeMethod(GraphQLField graphQLField, MethodInfo methodInfo, ResultContext parentLevel) {
-        var argumentBuilder = new ArgumentBuilder(graphQLField.Arguments, methodInfo, parentLevel.RequestContext, parentLevel);
+        var argumentBuilder = new ArgumentBuilder(graphQLField.Arguments, methodInfo, parentLevel.RequestContext, parentLevel, parentLevel.CancellationToken);
         var arguments = await argumentBuilder.Build(graphQLField).ConfigureAwait(false);
         return await ReflectionCache.ExecuteMethod(methodInfo, parentLevel.Data!, arguments).ConfigureAwait(false);
     }

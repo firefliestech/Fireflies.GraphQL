@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Http;
 
 namespace Fireflies.GraphQL.AspNet;
 
-internal class AspNetConnectionContext : IConnectionContext<HttpContext> {
+internal class AspNetConnectionContext : IConnectionContext<HttpContext>, IDisposable {
     private readonly GraphQLOptions _options;
 
     private readonly CancellationTokenSource _cancellationTokenSource;
+    private readonly CancellationTokenRegistration _requestAbortedRegistration;
 
     public CancellationToken CancellationToken => _cancellationTokenSource.Token;
     public IDependencyResolver ConnectionDependencyResolver { get; internal set; } = null!;
@@ -23,10 +24,14 @@ internal class AspNetConnectionContext : IConnectionContext<HttpContext> {
 
     public AspNetConnectionContext(HttpContext httpContext, GraphQLOptions options) {
         _options = options;
+        _cancellationTokenSource = new();
+
         // Tie the connection to the underlying HTTP request so a client that
         // disconnects (timeout, closed tab, aborted fetch) cancels the work
         // still running for it instead of leaving it to complete unobserved.
-        _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted);
+        // A registration rather than a linked source, so it can be removed when the request ends
+        // without disposing a token source that work still winding down may be reading.
+        _requestAbortedRegistration = httpContext.RequestAborted.Register(static state => ((CancellationTokenSource)state!).Cancel(), _cancellationTokenSource);
 
         HttpContext = httpContext;
         Results = new ResultBuilder(HttpContext.WebSockets.IsWebSocketRequest, _cancellationTokenSource);
@@ -57,5 +62,9 @@ internal class AspNetConnectionContext : IConnectionContext<HttpContext> {
         });
 
         return lifetimeScopeResolver;
+    }
+
+    public void Dispose() {
+        _requestAbortedRegistration.Dispose();
     }
 }

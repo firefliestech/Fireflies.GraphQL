@@ -1,4 +1,5 @@
-﻿using System.Net.WebSockets;
+﻿using System.Collections.Concurrent;
+using System.Net.WebSockets;
 using Fireflies.GraphQL.Core;
 using Fireflies.GraphQL.Core.Json;
 using Fireflies.Logging.Abstractions;
@@ -17,7 +18,7 @@ internal class GraphQLWsProtocolHandler : WsProtocolHandlerBase, IWsProtocolHand
     private readonly IDependencyResolver _requestLifetimeScope;
     private readonly IFirefliesLogger _logger;
 
-    private readonly Dictionary<string, IRequestContext> _subscriptions = new();
+    private readonly ConcurrentDictionary<string, RequestContext> _subscriptions = new();
 
     public GraphQLWsProtocolHandler(HttpContext httpContext, GraphQLEngine engine, IConnectionContext connectionContext, IDependencyResolver requestLifetimeScope, IFirefliesLogger logger) : base(httpContext, engine, connectionContext, logger) {
         _httpContext = httpContext;
@@ -72,10 +73,9 @@ internal class GraphQLWsProtocolHandler : WsProtocolHandlerBase, IWsProtocolHand
 
     private void ProcessStop(JsonNode request) {
         var id = request["id"].GetValue<string>();
-        if(!_subscriptions.TryGetValue(id, out var requestContext))
+        if(!_subscriptions.TryRemove(id, out var requestContext))
             return;
 
-        _subscriptions.Remove(id);
         requestContext.Cancel();
     }
 
@@ -94,6 +94,10 @@ internal class GraphQLWsProtocolHandler : WsProtocolHandlerBase, IWsProtocolHand
                 // Noop
             } catch(Exception ex) {
                 _logger.Error(ex, $"Error while running engine for websocket connection. Path='{_httpContext.Request.Path}'");
+            } finally {
+                // Only remove it if the id has not been reused by a newer operation
+                _subscriptions.TryRemove(new KeyValuePair<string, RequestContext>(id, requestContext));
+                requestContext.Dispose();
             }
         });
 #pragma warning restore CS4014

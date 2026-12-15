@@ -14,17 +14,19 @@ internal class ArgumentBuilder : ASTVisitor<IRequestContext> {
     private readonly MethodInfo _methodInfo;
     private readonly IRequestContext _requestContext;
     private readonly ResultContext _resultContext;
+    private readonly CancellationToken _cancellationToken;
     private readonly Dictionary<string, ParameterInfo> _parameters;
 
     public Dictionary<string, object?> Values { get; set; } = new();
 
     private readonly Stack<object?> _stack = new();
 
-    public ArgumentBuilder(GraphQLArguments? arguments, MethodInfo methodInfo, IRequestContext context, ResultContext resultContext) {
+    public ArgumentBuilder(GraphQLArguments? arguments, MethodInfo methodInfo, IRequestContext context, ResultContext resultContext, CancellationToken cancellationToken) {
         _arguments = arguments;
         _methodInfo = methodInfo;
         _requestContext = context;
         _resultContext = resultContext;
+        _cancellationToken = cancellationToken;
         _parameters = methodInfo.GetParameters().ToDictionary(x => x.Name!);
     }
 
@@ -43,7 +45,7 @@ internal class ArgumentBuilder : ASTVisitor<IRequestContext> {
                 return _requestContext.Document;
 
             if(x.ParameterType == typeof(CancellationToken))
-                return !x.HasCustomAttribute<EnumeratorCancellationAttribute>() ? _requestContext.CancellationToken : default;
+                return !x.HasCustomAttribute<EnumeratorCancellationAttribute>() ? _cancellationToken : default;
 
             if(x.ParameterType.IsAssignableTo(typeof(IErrorCollection)))
                 return _resultContext.Writer;
