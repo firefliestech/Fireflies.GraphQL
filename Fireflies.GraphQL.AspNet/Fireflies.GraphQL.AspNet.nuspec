@@ -12,6 +12,10 @@
 	</metadata>
 	<dependencies>
 		<dependency id="Fireflies.GraphQL.Core" version="$version$" />
-		<dependency id="Microsoft.AspNetCore.Http.Abstractions" version="2.2.0" />
 	</dependencies>
+	<frameworkReferences>
+		<group targetFramework="net11.0">
+			<frameworkReference name="Microsoft.AspNetCore.App" />
+		</group>
+	</frameworkReferences>
 </package>

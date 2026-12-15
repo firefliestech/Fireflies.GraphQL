@@ -2,33 +2,13 @@
 
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
-		<TargetFramework>net8.0</TargetFramework>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-	</PropertyGroup>
-
-	<PropertyGroup>
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>fireflies-graphql</ToolCommandName>
-	</PropertyGroup>
-
-	<PropertyGroup>
-		<Authors>Fireflies.Tech</Authors>
 		<Description>Fireflies Client Generator</Description>
-		<Copyright>2023 Fireflies.tech</Copyright>
-		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageIcon>Icon-128x128.png</PackageIcon>
-		<RepositoryUrl>https://github.com/firefliestech/fireflies.graphql</RepositoryUrl>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<None Include="README.md" Pack="true" PackagePath="\" />
-		<None Include="..\..\Images\Icon-128x128.png" Pack="true" PackagePath="\" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<PackageReference Include="CommandLineParser" Version="2.9.1" />
+		<PackageReference Include="CommandLineParser" />
 	</ItemGroup>
 
 	<ItemGroup>

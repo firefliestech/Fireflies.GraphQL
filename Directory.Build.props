@@ -1,0 +1,31 @@
+<Project>
+
+	<!-- Fireflies.Shared is a submodule that also builds on its own, so its projects keep their own settings -->
+	<PropertyGroup>
+		<IsFirefliesSharedProject>$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)Fireflies.Shared\'))</IsFirefliesSharedProject>
+		<ImportDirectoryPackagesProps Condition="'$(IsFirefliesSharedProject)' == 'true'">false</ImportDirectoryPackagesProps>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(IsFirefliesSharedProject)' != 'true'">
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+
+	<!-- Projects with a README.md are published as NuGet packages -->
+	<PropertyGroup Condition="'$(IsFirefliesSharedProject)' != 'true' and Exists('$(MSBuildProjectDirectory)\README.md')">
+		<IsFirefliesPackage>true</IsFirefliesPackage>
+		<Authors>Fireflies.Tech</Authors>
+		<Copyright>2023 Fireflies.tech</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageIcon>Icon-128x128.png</PackageIcon>
+		<RepositoryUrl>https://github.com/firefliestech/fireflies.graphql</RepositoryUrl>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IsFirefliesPackage)' == 'true'">
+		<None Include="README.md" Pack="true" PackagePath="\" />
+		<None Include="$(MSBuildThisFileDirectory)Images\Icon-128x128.png" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+</Project>

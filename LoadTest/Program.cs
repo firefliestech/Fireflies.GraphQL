@@ -9,7 +9,7 @@ var scenario = Scenario.Create("http_scenario", async context => {
                 .WithHeader("Accept", "text/html")
                 .WithBody(new StringContent(@"{""query"":""{ books { bookId numbers title iSBN } }""}"));
 
-        var response = await Http.Send(httpClient, request);
+        var response = await httpClient.SendRequest(request);
 
         return response;
     })

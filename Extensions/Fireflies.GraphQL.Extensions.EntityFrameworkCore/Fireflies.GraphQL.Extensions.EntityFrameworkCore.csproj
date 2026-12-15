@@ -1,25 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-	  <Authors>Fireflies.Tech</Authors>
-	  <Description>Fireflies GraphQL Entity Framework Core extension</Description>
-	  <Copyright>2023 Fireflies.tech</Copyright>
-	  <PackageLicenseExpression>MIT</PackageLicenseExpression>
-	  <PackageReadmeFile>README.md</PackageReadmeFile>
-	  <PackageIcon>Icon-128x128.png</PackageIcon>
-	  <RepositoryUrl>https://github.com/firefliestech/fireflies.graphql</RepositoryUrl>
+    <Description>Fireflies GraphQL Entity Framework Core extension</Description>
   </PropertyGroup>
 
   <ItemGroup>
-	  <None Include="README.md" Pack="true" PackagePath="\" />
-	  <None Include="..\..\Images\Icon-128x128.png" Pack="true" PackagePath="\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 
   <ItemGroup>
